@@ -1,0 +1,68 @@
+// Run against pnpm preview. No file downloads or external data are used.
+import {chromium,expect} from '@playwright/test';
+const browser=await chromium.launch({executablePath:process.env.CHROME_PATH||'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',headless:true});
+try{
+ const context=await browser.newContext({viewport:{width:1440,height:1000}});
+ await context.addInitScript(()=>Object.defineProperty(ReadableStream.prototype,Symbol.asyncIterator,{value:undefined,configurable:true}));
+ const page=await context.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.goto(process.env.APP_URL||'http://127.0.0.1:4173/');
+ await page.getByRole('button',{name:'Mit Beispieldokument ausprobieren'}).click();
+ await expect(page.locator('.stage canvas').first()).toBeVisible();
+ const zoomBefore=await page.locator('.stage .pdf-page').first().evaluate(el=>el.getBoundingClientRect().width);
+ const stageBounds=await page.locator('.stage').boundingBox();
+ await page.mouse.move(stageBounds.x+stageBounds.width/2,stageBounds.y+120);
+ await page.keyboard.down('Control');await page.mouse.wheel(0,-100);await page.keyboard.up('Control');
+ await expect.poll(()=>page.locator('.stage .pdf-page').first().evaluate(el=>el.getBoundingClientRect().width)).toBeGreaterThan(zoomBefore);
+ await page.keyboard.down('Meta');await page.mouse.wheel(0,100);await page.keyboard.up('Meta');
+ await expect.poll(()=>page.locator('.stage .pdf-page').first().evaluate(el=>Math.round(el.getBoundingClientRect().width))).toBe(Math.round(zoomBefore));
+
+ const menu=async(name,item)=>{await page.locator('.menubar nav').getByRole('button',{name,exact:true}).click();await page.getByRole('button',{name:item,exact:true}).click();};
+ await expect(page.getByRole('button',{name:'Werkzeugansicht umschalten'})).toHaveCount(1);
+ await menu('Werkzeuge','Textfeld einfügen');
+ await expect(page.locator('.right-sidebar')).toContainText('Edit-Suite');
+ await expect(page.locator('.right-sidebar')).not.toContainText('Zuschnitt anwenden');
+ await page.getByRole('textbox',{name:'Objekttext'}).fill('Eigene Anmerkung');
+ const overlay=page.locator('.stage .annotation-layer').first();await overlay.scrollIntoViewIfNeeded();
+ const box=await overlay.boundingBox();await page.mouse.click(box.x+box.width*.15,box.y+box.height*.2);
+ await expect(page.locator('.stage .annotation-layer text').first()).toHaveText('Eigene Anmerkung');
+ await page.getByRole('button',{name:'Duplizieren',exact:true}).click();
+ await expect(page.locator('.stage [data-object]')).toHaveCount(2);
+ await page.getByRole('button',{name:'Rückgängig (⌘ Z)',exact:true}).click();
+ await expect(page.locator('.stage [data-object]')).toHaveCount(1);
+ await menu('Werkzeuge','Wasserzeichen');
+ await page.getByRole('button',{name:'Wasserzeichen einfügen',exact:true}).click();
+ await expect(page.locator('.stage [data-object]')).toHaveCount(5);
+ // New insertion tools must draw over existing objects instead of selecting them.
+ await menu('Werkzeuge','Stempel einfügen');
+ await page.locator('.stage .annotation-layer').first().click();
+ await expect(page.locator('.stage .annotation-layer text').filter({hasText:'GEPRÜFT'})).toHaveCount(1);
+ await menu('Dokument','Layout transformieren …');
+ await page.getByRole('combobox',{name:'Layoutmodus'}).selectOption('notes');
+ await page.getByRole('combobox',{name:'Ausrichtung'}).selectOption('landscape');
+ await page.getByRole('textbox',{name:'Kommentar zu Folie 1',exact:true}).fill('Kommentar aus der Vorschau');
+ await expect(page.locator('.layout-preview-pages canvas').first()).toBeVisible();
+ await page.getByRole('button',{name:'Layout als neues Dokument erstellen'}).click();
+ await expect(page.locator('.doc-tab')).toHaveCount(2);
+ await expect(page.locator('.stage .page-note-editor')).toHaveCount(4);
+ await page.getByRole('textbox',{name:/Kommentar zu Folie/}).first().fill('Meine exportierte Notiz');
+ await menu('Dokument','Layout transformieren …');
+ await page.getByRole('combobox',{name:'Layoutmodus'}).selectOption('booklet');
+ await page.getByRole('button',{name:'Layout als neues Dokument erstellen'}).click();
+ await expect(page.locator('.doc-tab')).toHaveCount(3);
+ await page.getByRole('button',{name:'Dokument durchsuchen (⌘ F)'}).click();
+ await page.getByRole('textbox',{name:'Suchtext'}).fill('Meine exportierte Notiz');
+ await expect(page.locator('.search-count')).toHaveText('1 / 1 Treffer');
+ await menu('Einstellungen','Darstellung und lokale Daten');
+ await page.getByRole('button',{name:'Dunkel',exact:true}).click();
+ expect(await page.locator('.modal').evaluate(el=>getComputedStyle(el).backgroundColor)).not.toBe(await page.locator('.toolbar').evaluate(el=>getComputedStyle(el).backgroundColor));
+ await page.getByRole('button',{name:'Einstellungen schließen'}).click();
+ await page.setViewportSize({width:390,height:844});
+ await page.getByRole('button',{name:'Hauptmenü öffnen'}).click();
+ await page.locator('.menubar nav').getByRole('button',{name:'Bild einfügen',exact:true}).click();
+ await expect(page.locator('.right-sidebar')).toContainText('Bild einfügen');
+ await page.getByRole('button',{name:'Werkzeugansicht umschalten'}).click();
+ await expect(page.locator('.right-sidebar')).toHaveCount(0);
+ expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
+ expect(errors).toEqual([]);
+ console.log('Edit-Suite, Wasserzeichen, Layouts, Notizexport, dunkle Dialoge und mobiles Menü geprüft.');
+}finally{await browser.close();}
