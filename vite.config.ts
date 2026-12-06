@@ -2,7 +2,10 @@ import { defineConfig } from 'vite';
 import { readdirSync, readFileSync, writeFileSync, cpSync } from 'node:fs';
 import { join } from 'node:path';
 import { createHash } from 'node:crypto';
-export default defineConfig(({command}) => ({
+export default defineConfig(({command}) => {
+    let base = process.env.APP_BASE_PATH || '/';
+    return ({
+    base,
     build: {
         rollupOptions: {
             output: {
@@ -17,6 +20,7 @@ export default defineConfig(({command}) => ({
     },
     plugins: [{
             name: 'offline-bundle',
+            configResolved(config) { base = config.base; },
             transformIndexHtml() {
                 return [{tag:'meta',attrs:{name:'app-version',content:command==='build'?'__APP_VERSION__':'development'},injectTo:'head'}];
             },
@@ -38,9 +42,11 @@ export default defineConfig(({command}) => ({
                 writeFileSync('dist/index.html',html);
                 const worker = template
                     .replaceAll('__APP_VERSION__',version)
-                    .replace('__CACHE_NAME__', `pdf-workbench-${version}`)
-                    .replace('__PRECACHE_FILES__', JSON.stringify(files));
+                    .replace('__CACHE_NAME__', `pdf-workbench-${encodeURIComponent(base)}-${version}`)
+                    .replace('__APP_BASE__', base)
+                    .replace('__PRECACHE_FILES__', JSON.stringify(files.map(file => base + file.slice(1))));
                 writeFileSync('dist/sw.js', worker);
             },
         }],
-}));
+});
+});

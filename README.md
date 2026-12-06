@@ -18,11 +18,22 @@ pnpm build
 pnpm preview
 ```
 
-Die ausgegebene lokale Adresse öffnen. Zur Bereitstellung den gesamten Ordner `dist` über HTTPS ausliefern; localhost ist zum Entwickeln erlaubt. Keine Dokumentverarbeitung auf dem Server. Die App ist für Bereitstellung im Domainwurzelverzeichnis konfiguriert.
+Die ausgegebene lokale Adresse öffnen. Zur Bereitstellung den gesamten Ordner `dist` über HTTPS ausliefern; localhost ist zum Entwickeln erlaubt. Keine Dokumentverarbeitung auf dem Server. Standardmäßig wird die App im Domainwurzelverzeichnis bereitgestellt. Mit `APP_BASE_PATH=/PDFWorkbench/ pnpm build` wird sie für einen Unterordner gebaut; der GitHub-Pages-Workflow setzt diesen Pfad automatisch.
 
 Nach vollständiger Service-Worker-Installation sind App, PDF-Worker, Zeichentabellen, Standardschriften und WASM-Ressourcen offline verfügbar. Das erste Caching kann je nach Verbindung dauern; unter Einstellungen → Darstellung und lokale Daten wird die Offline-Bereitschaft angezeigt. Dokumentdateien werden nicht im Cache gespeichert. Chrome/Edge: über das Browsermenü installieren. iOS/iPadOS: Safari → Teilen → Zum Home-Bildschirm. PNG-Installationsicons (192/512 Pixel), ein Maskable-Icon und ein Apple-Touch-Icon sind vorhanden.
 
 Updates werden beim Öffnen der App und manuell über „Jetzt nach Updates suchen“ geprüft. Es gibt keine zeitgesteuerte Prüfung und keine zusätzliche Prüfung bei Fokuswechsel oder Wiederverbindung. Neue Versionen werden vollständig zwischengespeichert und automatisch installiert. Solange Dokumente oder Dialoge geöffnet sind, wird das Neuladen zurückgestellt; anschließend erscheint ein kurzer Installationshinweis. Ein fehlgeschlagenes Update lässt die bisherige Offline-Version bestehen. Offene Dokumente bleiben im Arbeitsspeicher und werden durch das automatische Update nicht verworfen.
+
+## GitHub Pages
+
+Für `https://pixelkicker1998.github.io/PDFWorkbench/`:
+
+1. Den Quellcode einschließlich `.github/workflows/deploy.yml` und aller aktualisierten Dateien ins Repository laden. Die ursprüngliche `index.html` wird nicht direkt veröffentlicht.
+2. Unter **Settings → Pages → Build and deployment → Source** die Option **GitHub Actions** wählen.
+3. Unter **Actions → Publish PDF Workbench → Run workflow** den Workflow für `main` starten. Künftige Uploads auf `main` starten ihn automatisch.
+4. Nach erfolgreichem Deployment `https://pixelkicker1998.github.io/PDFWorkbench/` öffnen.
+
+Der Workflow installiert die Abhängigkeiten, prüft die Tests, erstellt den Produktionsbuild und veröffentlicht ausschließlich `dist/`. PDF.js-Ressourcen, Manifest, Installationsicons und Service Worker verwenden denselben Unterordner. Die Offline-Caches sind je Installationspfad getrennt. Bei einer eigenen Domain wird der Basispfad automatisch aus den Pages-Einstellungen übernommen.
 
 ## Implementiert
 

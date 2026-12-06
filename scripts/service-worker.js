@@ -1,10 +1,12 @@
 /* These placeholders are replaced by the offline-bundle build plugin. */
 const VERSION = '__APP_VERSION__';
+const BASE = '__APP_BASE__';
+const PREFIX = `pdf-workbench-${encodeURIComponent(BASE)}-`;
 const CACHE = '__CACHE_NAME__';
 const FILES = __PRECACHE_FILES__;
-const CLIENTS = 'pdf-workbench-client-versions';
-const ownCache = name => name.startsWith('pdf-workbench-') && name !== CLIENTS;
-const clientKey = id => new URL(`/__pwa_clients__/${encodeURIComponent(id)}`, self.location.origin).href;
+const CLIENTS = `${PREFIX}client-versions`;
+const ownCache = name => name.startsWith(PREFIX) && name !== CLIENTS;
+const clientKey = id => new URL(`${BASE}__pwa_clients__/${encodeURIComponent(id)}`, self.location.origin).href;
 
 async function clientVersion(id) {
   if (!id) return null;
@@ -20,7 +22,7 @@ async function cleanCaches() {
   }
   // Unknown clients may still run the older app that predates version messages.
   if (versions.some(version => !version)) return;
-  const retained = new Set([CACHE, ...versions.map(version => `pdf-workbench-${version}`)]);
+  const retained = new Set([CACHE, ...versions.map(version => `${PREFIX}${version}`)]);
   await Promise.all((await caches.keys()).filter(name => ownCache(name) && !retained.has(name)).map(name => caches.delete(name)));
 }
 const status = () => ({ type: 'PWA_STATUS', version: VERSION, offlineReady: true });
@@ -55,17 +57,17 @@ self.addEventListener('message', event => {
 });
 self.addEventListener('fetch', event => {
   const request = event.request, url = new URL(request.url);
-  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname === '/sw.js') return;
+  if (request.method !== 'GET' || url.origin !== self.location.origin || !url.pathname.startsWith(BASE) || url.pathname === `${BASE}sw.js`) return;
   event.respondWith((async () => {
     const current = await caches.open(CACHE);
     if (request.mode === 'navigate') {
       // The shell and all of its resources are installed as one complete version.
       // Never mix a newer network HTML document with an older offline installation.
-      return (await current.match('/index.html')) || fetch(request);
+      return (await current.match(`${BASE}index.html`)) || fetch(request);
     }
     const version = await clientVersion(event.clientId);
-    if (version && `pdf-workbench-${version}` !== CACHE) {
-      const pinned = await (await caches.open(`pdf-workbench-${version}`)).match(request);
+    if (version && `${PREFIX}${version}` !== CACHE) {
+      const pinned = await (await caches.open(`${PREFIX}${version}`)).match(request);
       if (pinned) return pinned;
     }
     const cached = await current.match(request);

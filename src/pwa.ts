@@ -39,8 +39,9 @@ export function startPwaUpdates(onEvent: (event: PwaEvent) => void) {
     workers.addEventListener('controllerchange', controlled);
     window.addEventListener('pwa-check-update', manual);
     identify();
-    if(typeof workers.getRegistration==='function')void workers.getRegistration('/').then(existing=>{if(!disposed&&existing){registration=existing;identify();}}).catch(()=>{});
-    void workers.register('/sw.js', { updateViaCache: 'none' }).then(async registered => {
+    const base = import.meta.env.BASE_URL;
+    if(typeof workers.getRegistration==='function')void workers.getRegistration(base).then(existing=>{if(!disposed&&existing){registration=existing;identify();}}).catch(()=>{});
+    void workers.register(`${base}sw.js`, { updateViaCache: 'none' }).then(async registered => {
         if (disposed) return;
         registration = registered;
         identify();
